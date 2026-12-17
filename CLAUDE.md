@@ -22,7 +22,7 @@ pnpm install               # after any package.json change
 pnpm -r build              # builds every Lambda's dist/index.mjs (esbuild) + web/dist/ — required before `terraform plan/apply`
 pnpm lint                  # biome check . (whole repo, one config for everything)
 pnpm -r typecheck          # tsc --noEmit in every workspace
-pnpm -r test               # vitest run in every workspace (85 tests; AWS/Gmail/Anthropic all mocked, no live network)
+pnpm -r test               # vitest run in every workspace (AWS/Gmail/Anthropic all mocked, no live network)
 pnpm seed                  # loads shared/fixtures/ into DynamoDB (EMAILS_TABLE_NAME env, defaults to live table)
 ```
 

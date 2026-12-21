@@ -11,19 +11,19 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.1",
-    "@aws-sdk/client-dynamodb": "^3.700.0",
-    "@aws-sdk/client-secrets-manager": "^3.700.0",
-    "@aws-sdk/lib-dynamodb": "^3.700.0",
-    "@aws-sdk/util-dynamodb": "^3.700.0",
+    "@aws-sdk/client-dynamodb": "^3.1194.0",
+    "@aws-sdk/client-secrets-manager": "^3.1194.0",
+    "@aws-sdk/lib-dynamodb": "^3.1194.0",
+    "@aws-sdk/util-dynamodb": "^3.996.11",
     "@email-concierge/gmail-client": "workspace:*",
     "@email-concierge/shared": "workspace:*"
   },
   "devDependencies": {
-    "@types/aws-lambda": "^8.10.147",
+    "@types/aws-lambda": "^8.10.165",
     "@types/node": "^22.10.2",
     "aws-sdk-client-mock": "^4.1.0",
     "esbuild": "^0.28.2",
     "typescript": "^5.7.2",
-    "vitest": "^5.0.2"
+    "vitest": "^5.1.2"
   }
 }

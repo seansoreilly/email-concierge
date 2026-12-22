@@ -1,17 +1,56 @@
 # email-concierge
 
-A Gmail triage MVP: polls an inbox, classifies each new message with a typed decision model
-(Jev, primary) and an LLM fallback (Claude Haiku), applies Gmail labels, and drafts replies
-(never sent) for messages that need a response. A Cognito-gated review-queue web UI shows every
-classification and lets a human correct it.
+Gmail triage on AWS. It polls one inbox every 2 minutes, classifies each new message, applies
+Gmail labels, and drafts replies (never sends them) for messages that need an answer. A small web
+UI lists every classification, lowest confidence first, so a human can correct the calls.
 
-This is a demo built to show AWS solutions-architecture judgment — service choices, tradeoffs,
-and cost — not a production tool. Every non-obvious decision below has a reason attached.
+**Who it is for.** One person with one Gmail account. It is a personal project and a demo of AWS
+service choices, tradeoffs and cost, not a product. Each non-obvious decision below has a reason
+attached.
 
-**Live**: `https://mvp.d2sqaqo48s97lx.amplifyapp.com` (Cognito login required — see
-[Credentials recap](#credentials-recap)). Live Gmail polling and draft generation are connected
-and running — see [Finishing setup](#finishing-setup-the-one-step-only-you-can-do) for how, and
-for the runbook if the refresh token ever needs to be re-issued.
+**What is technically interesting**
+
+- A cascade: a header heuristic first, then a typed decision model (Jev) that scores three
+  questions in one call, then Claude Haiku only if Jev fails. See
+  [ADRs](#adrs).
+- "Never send mail" is enforced in code, because Gmail has no OAuth scope that allows drafts and
+  labels but not sending. See [Is / is not](#is--is-not) and the "No send, ever" ADR.
+- Archiving ships dark: the policy records what it would do, and a flag (off by default) turns
+  it on. See [ADR: shadow-mode-then-flag archiving](#adr-shadow-mode-then-flag-archiving).
+- All infrastructure is Terraform: Lambda, EventBridge Scheduler, DynamoDB Streams, HTTP API with
+  a Cognito JWT authorizer, Amplify Hosting.
+
+![Review queue screenshot. A three-pane web UI: queue list on the left, a list of 13 emails sorted by classifier confidence in the middle, and the selected email with its classification dropdowns and a drafted-reply box on the right.](docs/images/review-queue.png)
+
+*The review queue running locally on the synthetic fixtures in `shared/fixtures/`, with the API and
+sign-in stubbed. No real mail is shown, and the match percentages are hand-set, not classifier
+output. The "Drafted reply" text, and the Approve, Reject and Sent
+queues, exist only in the browser (see [Known limits](#known-limits)).*
+
+**How to try it.** There is no one-command demo, because the UI needs a Cognito user pool and the
+deployed API.
+
+- Offline: `pnpm install && pnpm -r test` runs about 150 tests with Gmail, AWS and the model APIs
+  mocked. The classifier, the inbox policy and the Gmail safety boundary
+  (`services/gmail-client/src/safety-boundary.test.ts`) are the parts worth reading.
+- With an AWS account: point the S3 backend in `infra/state.tf` at your own state bucket, run
+  `pnpm -r build`, and apply the Terraform in `infra/`. Then `scripts/deploy-web.sh` publishes the
+  UI and `pnpm seed` loads the 13 synthetic emails into DynamoDB. See the notes under
+  [Repo layout](#repo-layout).
+- A deployed instance is at `https://mvp.d2sqaqo48s97lx.amplifyapp.com`. It needs a Cognito login
+  for a single user, so visitors cannot sign in. See [Finishing setup](#finishing-setup-the-one-step-only-you-can-do) for the
+  Gmail connection runbook.
+
+## Known limits
+
+- The web UI persists one thing: classification corrections. Approve, Reject, and the Approved,
+  Sent and Rejected queues are browser state and reset on reload. "Approve & send" does not send
+  anything (`web/src/ReviewQueue.tsx`).
+- The "Drafted reply" box in the UI is a fixed placeholder generated in the browser. The real
+  draft, written by Haiku in `draft-lambda`, is created in Gmail Drafts and is not shown in the UI.
+  The Shorter, Warmer and More formal buttons are disabled.
+- Single user, one mailbox. No live accuracy evaluation of Jev or Haiku exists. The 11 live-model
+  Haiku fixture tests are skipped unless `ANTHROPIC_API_KEY` is set, so CI does not run them.
 
 ## Architecture
 
@@ -19,7 +58,7 @@ for the runbook if the refresh token ever needs to be re-issued.
 EventBridge Scheduler (2 min) → poll-lambda → Gmail API (history.list / messages.list)
                                       │              │
                                       │              ▼
-                                      │        Jev (OpenRouter) → Haiku (fallback)
+                                      │        header heuristic → Jev (OpenRouter) → Haiku (fallback)
                                       │              │
                                       ▼              ▼
                               DynamoDB "emails" table (classification + full email)
@@ -36,7 +75,7 @@ API Gateway (HTTP API, JWT authorizer) → api-lambda → DynamoDB (list + corre
                                           Gmail batchModify (sync label back)
 ```
 
-Three Lambdas, one DynamoDB table for state, one for a sync cursor, one Secrets Manager secret
+Three service Lambdas (poll, draft, api) plus a small Cognito pre sign-up trigger, one DynamoDB table for state, one for a sync cursor, one Secrets Manager secret
 for the Gmail OAuth refresh token, one Cognito pool with a single admin-created user.
 
 ## Is / is not
@@ -47,7 +86,7 @@ that sync back to Gmail and are logged for later analysis, fully Terraform-defin
 infrastructure, demoable from synthetic fixtures with no live Gmail connection required.
 
 **Is not**: capable of sending mail under any configuration (see
-[Safety invariant](#safety-invariant-no-send-ever)), capable of trashing/deleting mail (archiving is
+[the "No send, ever" ADR](#adrs)), capable of trashing/deleting mail (archiving is
 INBOX-label removal only and off by default, see
 [ADR: shadow-mode-then-flag archiving](#adr-shadow-mode-then-flag-archiving)), multi-user, agentic (see [ADR: not agentic](#adr-not-agentic-by-design)), reconciled
 against out-of-band Gmail-side changes (a human editing/deleting a generated draft directly in
@@ -117,7 +156,7 @@ quota and needs no additional infrastructure.
 for both label writes and draft creation — also technically permits `messages.send`; there is no
 narrower Gmail OAuth scope that allows one but not the other. So the boundary is enforced in
 `services/gmail-client/`, the only module in the repo permitted to import `googleapis`:
-- It exposes a fixed allowlist of eleven Gmail API methods; `messages.send`/`drafts.send` are
+- It exposes a fixed allowlist of eleven wrapper methods over seven Gmail API calls; `messages.send`/`drafts.send` are
   deliberately absent, with no generic passthrough that could reach them.
 - `batchModify` additionally validates every label ID against an allowlist of labels this app
   created (the `Concierge/` namespace), so even a bug in the wrapper can't touch an arbitrary
@@ -224,7 +263,7 @@ publishing status is "Testing" rather than "In production").
    ```bash
    GOOGLE_CLIENT_ID=<your client id> \
    GOOGLE_CLIENT_SECRET=<your client secret> \
-   GMAIL_OAUTH_SECRET_ARN=arn:aws:secretsmanager:ap-southeast-2:151444831552:secret:email-concierge/gmail-oauth-ZIWJfx \
+   GMAIL_OAUTH_SECRET_ARN=<`gmail_oauth_secret_arn` from terraform output> \
    pnpm --filter @email-concierge/scripts oauth-bootstrap
    ```
    It prints a consent URL — open it, approve access, and the script stores the resulting
@@ -271,12 +310,12 @@ new one — the app stays single-user even with Google federation enabled.
 
 ## Credentials recap
 
-- **Web UI login**: `seansoreilly@gmail.com`. A permanent password was set during this build for
+- **Web UI login**: the single Cognito user's email (`var.cognito_user_email`). A permanent password was set during this build for
   verification and rotated a few times in the process — treat any password shared in chat during
   setup as temporary and rotate it immediately after your first successful login:
   ```bash
   aws cognito-idp admin-set-user-password \
-    --user-pool-id ap-southeast-2_dPDv8tyW3 --username seansoreilly@gmail.com \
+    --user-pool-id <user pool id> --username <user email> \
     --region ap-southeast-2 \
     --password '<new password, 12+ chars, upper/lower/digit/symbol>' --permanent
   ```
@@ -290,7 +329,7 @@ new one — the app stays single-user even with Google federation enabled.
 
 | Service | Monthly cost |
 |---|---|
-| Lambda (3 functions, low invocation volume) | ~$0 (free tier covers this easily) |
+| Lambda (3 service functions, low invocation volume) | ~$0 (free tier covers this easily) |
 | EventBridge Scheduler | ~$0 (free tier: 14M invocations/month) |
 | DynamoDB (on-demand, tens–hundreds of items) | ~$0 (free tier: 25 GB storage, 200M requests) |
 | API Gateway (HTTP API) | ~$0–1 (free tier: 1M requests/month for 12 months, then $1/M) |

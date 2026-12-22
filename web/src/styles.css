@@ -139,6 +139,30 @@ button {
   background: var(--accent);
 }
 
+.login-about {
+  margin: 1.5rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.login-about a,
+.privacy-page a {
+  color: var(--accent);
+}
+
+.privacy-page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+  line-height: 1.6;
+}
+
+.privacy-page h2 {
+  font-size: 1.05rem;
+  margin: 2rem 0 0.4rem;
+}
+
 .login-eyebrow {
   font-family: var(--font-mono);
   font-size: 0.7rem;

@@ -23,7 +23,8 @@ attached.
 ![Review queue screenshot. A three-pane web UI: queue list on the left, a list of 13 emails sorted by classifier confidence in the middle, and the selected email with its classification dropdowns and a drafted-reply box on the right.](docs/images/review-queue.png)
 
 *The review queue running locally on the synthetic fixtures in `shared/fixtures/`, with the API and
-sign-in stubbed. No real mail is shown. The "Drafted reply" text, and the Approve, Reject and Sent
+sign-in stubbed. No real mail is shown, and the match percentages are hand-set, not classifier
+output. The "Drafted reply" text, and the Approve, Reject and Sent
 queues, exist only in the browser (see [Known limits](#known-limits)).*
 
 **How to try it.** There is no one-command demo, because the UI needs a Cognito user pool and the
@@ -32,11 +33,12 @@ deployed API.
 - Offline: `pnpm install && pnpm -r test` runs about 150 tests with Gmail, AWS and the model APIs
   mocked. The classifier, the inbox policy and the Gmail safety boundary
   (`services/gmail-client/src/safety-boundary.test.ts`) are the parts worth reading.
-- With an AWS account: `pnpm seed` loads the 13 synthetic emails into DynamoDB, then deploy with
-  Terraform. See [Reproducing the demo](#repo-layout).
+- With an AWS account: point the S3 backend in `infra/state.tf` at your own state bucket, run
+  `pnpm -r build`, and apply the Terraform in `infra/`. Then `scripts/deploy-web.sh` publishes the
+  UI and `pnpm seed` loads the 13 synthetic emails into DynamoDB. See the notes under
+  [Repo layout](#repo-layout).
 - A deployed instance is at `https://mvp.d2sqaqo48s97lx.amplifyapp.com`. It needs a Cognito login
-  for a single user, so visitors cannot sign in. I did not check from this repo that it is
-  currently up. See [Finishing setup](#finishing-setup-the-one-step-only-you-can-do) for the
+  for a single user, so visitors cannot sign in. See [Finishing setup](#finishing-setup-the-one-step-only-you-can-do) for the
   Gmail connection runbook.
 
 ## Known limits
@@ -84,7 +86,7 @@ that sync back to Gmail and are logged for later analysis, fully Terraform-defin
 infrastructure, demoable from synthetic fixtures with no live Gmail connection required.
 
 **Is not**: capable of sending mail under any configuration (see
-[Safety invariant](#safety-invariant-no-send-ever)), capable of trashing/deleting mail (archiving is
+[the "No send, ever" ADR](#adrs)), capable of trashing/deleting mail (archiving is
 INBOX-label removal only and off by default, see
 [ADR: shadow-mode-then-flag archiving](#adr-shadow-mode-then-flag-archiving)), multi-user, agentic (see [ADR: not agentic](#adr-not-agentic-by-design)), reconciled
 against out-of-band Gmail-side changes (a human editing/deleting a generated draft directly in
@@ -261,7 +263,7 @@ publishing status is "Testing" rather than "In production").
    ```bash
    GOOGLE_CLIENT_ID=<your client id> \
    GOOGLE_CLIENT_SECRET=<your client secret> \
-   GMAIL_OAUTH_SECRET_ARN=<secret ARN from `terraform output`> \
+   GMAIL_OAUTH_SECRET_ARN=<`gmail_oauth_secret_arn` from terraform output> \
    pnpm --filter @email-concierge/scripts oauth-bootstrap
    ```
    It prints a consent URL — open it, approve access, and the script stores the resulting

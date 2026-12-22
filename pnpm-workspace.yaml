@@ -6,3 +6,11 @@ packages:
 
 onlyBuiltDependencies:
   - esbuild
+
+# Patched versions of indirect dependencies. Remove each once its parent
+# package asks for a fixed version itself.
+overrides:
+  "fast-xml-parser@<5.12.1": "^5.12.1"
+  "qs@<6.16.1": "^6.16.1"
+  "semver@>=6.0.0 <6.3.2": "^6.3.2"
+  "uuid@<11.1.1": "^11.1.1"

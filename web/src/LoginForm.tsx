@@ -119,6 +119,10 @@ export function LoginForm({ redirectError }: LoginFormProps): JSX.Element {
             {submitting ? "Signing in…" : "Sign in"}
           </button>
         </form>
+        <p className="login-about">
+          A personal tool that sorts one Gmail inbox and drafts replies for
+          review. <a href="/privacy">Privacy</a>
+        </p>
       </div>
     </div>
   );

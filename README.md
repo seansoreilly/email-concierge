@@ -117,7 +117,7 @@ quota and needs no additional infrastructure.
 for both label writes and draft creation — also technically permits `messages.send`; there is no
 narrower Gmail OAuth scope that allows one but not the other. So the boundary is enforced in
 `services/gmail-client/`, the only module in the repo permitted to import `googleapis`:
-- It exposes a fixed allowlist of nine Gmail API methods; `messages.send`/`drafts.send` are
+- It exposes a fixed allowlist of eleven Gmail API methods; `messages.send`/`drafts.send` are
   deliberately absent, with no generic passthrough that could reach them.
 - `batchModify` additionally validates every label ID against an allowlist of labels this app
   created (the `Concierge/` namespace), so even a bug in the wrapper can't touch an arbitrary
@@ -309,7 +309,7 @@ cents per 1,000 with the Jev-first cascade already in place here).
 
 ## Verification
 
-- `pnpm lint` (Biome, whole repo) · `pnpm -r typecheck` · `pnpm -r test` (156 tests, mocked AWS/Gmail/Anthropic — no live network calls in CI)
+- `pnpm lint` (Biome, whole repo) · `pnpm -r typecheck` · `pnpm -r test` (mocked AWS/Gmail/Anthropic — no live network calls in CI)
 - `pnpm -r build` produces every Lambda's `dist/index.mjs` (required before `terraform plan`/`apply`, since `data.archive_file` zips them) and the SPA's `web/dist/`
 - GitHub Actions CI (`.github/workflows/ci.yml`) runs all of the above plus `terraform validate` (with `-backend=false`, no AWS credentials needed in CI) on every push/PR
 - `terraform validate && terraform plan` clean before every `apply` (all infra is applied and live as of this writing)

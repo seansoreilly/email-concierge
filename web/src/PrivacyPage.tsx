@@ -1,3 +1,4 @@
+import type { JSX } from "react";
 export function PrivacyPage(): JSX.Element {
   return (
     <main className="privacy-page">

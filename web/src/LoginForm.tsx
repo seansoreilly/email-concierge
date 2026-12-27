@@ -1,4 +1,5 @@
 import { signIn, signInWithRedirect } from "aws-amplify/auth";
+import type { JSX } from "react";
 import { type FormEvent, useState } from "react";
 
 interface LoginFormProps {

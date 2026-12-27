@@ -7,6 +7,7 @@ import {
   ResponseState,
 } from "@email-concierge/shared";
 import { fetchAuthSession, signOut } from "aws-amplify/auth";
+import type { JSX } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { apiUrlFor } from "./env";
 import { formatBodyText } from "./format-body";
